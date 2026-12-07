@@ -1,0 +1,799 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.multipart,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\definecolor{navy}{HTML}{18334E}
+\definecolor{codebg}{HTML}{F5F7FA}
+\definecolor{kw}{HTML}{1F4E9C}
+\definecolor{str}{HTML}{2E7D32}
+\definecolor{cmt}{HTML}{7A7A7A}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{codebg},
+  keywordstyle=\color{kw}\bfseries, stringstyle=\color{str}, commentstyle=\color{cmt}\itshape,
+  frame=single, rulecolor=\color{gray!40}, breaklines=true, columns=fullflexible,
+  showstringspaces=false, numbers=none, xleftmargin=4pt, xrightmargin=4pt,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {É}{{\'E}}1 {ô}{{\^o}}1 {î}{{\^i}}1 {û}{{\^u}}1 {·}{{$\cdot$}}1
+}
+\lstdefinelanguage{yaml}{keywords={true,false}, sensitive=false, comment=[l]{\#}, morestring=[b]', morestring=[b]"}
+
+\newcommand{\shot}[3][0.85]{%
+  \begin{figure}[H]\centering
+  \includegraphics[width=#1\linewidth]{#2}
+  \caption{#3}\end{figure}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Examen Systèmes Distribués Agentiques}
+\rhead{\small ENSET Mohammedia}
+\cfoot{\thepage}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Page de garde
+\begin{titlepage}
+\centering
+{\Large\bfseries ENSET Mohammedia\par}
+\vspace{0.3cm}
+{\large Université Hassan II de Casablanca\par}
+\vspace{3cm}
+{\color{navy}\rule{\linewidth}{1pt}\par}
+\vspace{0.4cm}
+{\Huge\bfseries\color{navy} Rapport d'examen\par}
+\vspace{0.3cm}
+{\LARGE Systèmes Distribués Agentiques\par}
+\vspace{0.4cm}
+{\large POC de gestion des bénéficiaires et des virements bancaires\\
+CQRS, Event Sourcing, Axon, Spring Cloud, Angular et MCP\par}
+{\color{navy}\rule{\linewidth}{1pt}\par}
+\vfill
+\begin{tabular}{ll}
+\textbf{Réalisé par :} & Anas Rwichi \\
+\textbf{Filière :} & \rule{4cm}{0.4pt} \\
+\textbf{Encadré par :} & Pr. Mohamed YOUSSFI \\
+\textbf{Dépôt GitHub :} & \url{https://github.com/ANAS-RWICHI/rwchi-anas-examen-sd-enset} \\
+\textbf{Date :} & 7 décembre 2026 \\
+\end{tabular}
+\vspace{1.5cm}
+\end{titlepage}
+
+\tableofcontents
+\listoffigures
+
+% ---------------------------------------------------------------- Introduction
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+
+Ce projet est une preuve de concept (POC) d'application web permettant aux clients d'une banque de gérer
+leurs bénéficiaires et leurs virements. Il repose sur une architecture micro-services qui met en œuvre les
+patterns \textbf{CQRS} (séparation des commandes et des lectures) et \textbf{Event Sourcing} (l'état de
+chaque agrégat est reconstruit à partir de ses événements).
+
+Le backend utilise \textbf{Spring Boot 3.5}, \textbf{Spring Cloud 2025.0} et \textbf{Axon Framework 4.12}.
+Axon Server joue à la fois le rôle de bus de messages (commandes et événements) et de magasin d'événements.
+Les projections de lecture sont stockées dans \textbf{H2}. L'interface web est réalisée avec
+\textbf{Angular 22}, et un assistant conversationnel interroge les services métier via le protocole
+\textbf{MCP} (Model Context Protocol).
+
+Le rapport suit l'ordre des questions de l'énoncé.
+
+% ---------------------------------------------------------------- Q1
+\chapter{Préparation et consignes}
+
+\section{Dépôt GitHub et suivi}
+\begin{itemize}
+  \item Dépôt créé sous le nom \texttt{rwchi-anas-examen-sd-enset}, conformément au format
+        \texttt{nom-prenom-examen-sd-enset} :
+        \url{https://github.com/ANAS-RWICHI/rwchi-anas-examen-sd-enset}.
+  \item Le travail a été versionné par commits successifs, un par étape du projet
+        (services techniques, services métier, assistant, frontend, conteneurisation, CI).
+\end{itemize}
+
+\section{Projet Maven multi-modules}
+Le projet est un projet Maven parent (\texttt{packaging pom}) qui hérite de
+\texttt{spring-boot-starter-parent} 3.5.11, importe le BOM \texttt{spring-cloud-dependencies} 2025.0.2
+et déclare un module par micro-service.
+
+\begin{lstlisting}[language=XML,caption={pom.xml parent : un module par micro-service}]
+<parent><groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-parent</artifactId><version>3.5.11</version></parent>
+<groupId>ma.enset</groupId><artifactId>examen-sd</artifactId>
+<packaging>pom</packaging>
+<modules>
+  <module>discovery-service</module>
+  <module>config-service</module>
+  <module>gateway-service</module>
+  <module>beneficiary-service</module>
+  <module>transfer-service</module>
+  <module>chat-bot-service</module>
+</modules>
+\end{lstlisting}
+
+\begin{table}[H]\centering
+\begin{tabular}{@{}lll@{}}\toprule
+\textbf{Dossier} & \textbf{Port} & \textbf{Rôle} \\\midrule
+\texttt{discovery-service} & 8761 & Annuaire Eureka \\
+\texttt{config-service} & 8888 & Spring Cloud Config (profil \texttt{native}) \\
+\texttt{gateway-service} & 8090 & Spring Cloud Gateway réactive \\
+\texttt{beneficiary-service} & 8081 & Bénéficiaires, CQRS/ES, serveur MCP \\
+\texttt{transfer-service} & 8082 & Virements, CQRS/ES, serveur MCP \\
+\texttt{chat-bot-service} & 8083 & Assistant, client MCP \\
+\texttt{frontend} & 4200 & Interface Angular (Nginx) \\
+Axon Server & 8024 / 8124 & Event Store et bus de messages \\\bottomrule
+\end{tabular}
+\caption{Modules du projet}
+\end{table}
+
+% ---------------------------------------------------------------- Q2
+\chapter{Architecture technique et diagramme de classes}
+
+\section{Architecture technique}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, fill=#1, minimum width=3.1cm, minimum height=1cm, align=center, font=\small},
+  box/.default=blue!8,
+  arr/.style={-{Stealth}, thick},
+  dash/.style={-{Stealth}, dashed, gray}]
+  \node[box=orange!15] (ui) {Frontend Angular\\\scriptsize Nginx :4200};
+  \node[box=green!12, right=1.3cm of ui] (gw) {gateway-service\\\scriptsize :8090};
+  \node[box, above right=0.6cm and 1.3cm of gw] (ben) {beneficiary-service\\\scriptsize :8081 + H2};
+  \node[box, right=1.3cm of gw] (tr) {transfer-service\\\scriptsize :8082 + H2};
+  \node[box=purple!10, below right=0.6cm and 1.3cm of gw] (chat) {chat-bot-service\\\scriptsize :8083};
+  \node[box=red!10, right=1.3cm of tr] (axon) {Axon Server\\\scriptsize Event Store + bus};
+  \node[box=gray!12, below=1.6cm of gw] (eur) {discovery-service\\\scriptsize Eureka :8761};
+  \node[box=gray!12, below=1.6cm of ui] (cfg) {config-service\\\scriptsize :8888};
+  \draw[arr] (ui) -- node[above,font=\scriptsize]{/api} (gw);
+  \draw[arr] (gw) -- (ben); \draw[arr] (gw) -- (tr); \draw[arr] (gw) -- (chat);
+  \draw[arr, red!60] (ben) -| node[pos=0.25,above,font=\scriptsize]{gRPC} (axon);
+  \draw[arr, red!60] (tr) -- (axon);
+  \draw[arr, purple] (chat.east) -| node[pos=0.25,below,font=\scriptsize]{MCP} ([xshift=-4mm]tr.south);
+  \draw[arr, purple] (chat.north) .. controls +(0,1) and +(0,-1) .. node[left,font=\scriptsize]{MCP} (ben.south);
+  \draw[dash] (gw) -- node[right,font=\scriptsize]{lb://} (eur);
+  \draw[dash] (cfg) -- node[above,font=\scriptsize]{config} (eur);
+\end{tikzpicture}
+\caption{Architecture technique du système}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Frontend Angular} : servi par Nginx, il envoie toutes ses requêtes \texttt{/api} à la passerelle.
+  \item \textbf{gateway-service} : Spring Cloud Gateway (version réactive WebFlux) route
+        \texttt{/api/beneficiaries}, \texttt{/api/transfers} et \texttt{/api/chat} vers les services, découverts via Eureka (\texttt{lb://}).
+  \item \textbf{beneficiary-service} et \textbf{transfer-service} : côté commande, un agrégat Axon
+        vérifie les règles métier et émet des événements ; côté lecture, une projection JPA alimente une base H2.
+  \item \textbf{Axon Server} : bus de commandes et d'événements et magasin d'événements (Event Store).
+  \item \textbf{chat-bot-service} : client MCP qui interroge les outils en lecture seule des deux services métier.
+  \item \textbf{discovery-service} (Eureka) et \textbf{config-service} (Spring Cloud Config) : services techniques
+        utilisés par tous les autres.
+\end{itemize}
+
+\section{Flux CQRS / Event Sourcing}
+\begin{enumerate}
+  \item Le contrôleur REST reçoit une requête d'écriture et envoie une \emph{commande} via le \texttt{CommandGateway}.
+  \item Axon Server achemine la commande vers l'agrégat, qui valide les règles métier.
+  \item Si la commande est valide, l'agrégat applique un \emph{événement} (\texttt{AggregateLifecycle.apply}) stocké dans l'Event Store.
+  \item La projection (\texttt{@EventHandler}) reçoit l'événement et met à jour la table de lecture H2.
+  \item Les requêtes \texttt{GET} et les outils MCP lisent uniquement cette table de lecture.
+\end{enumerate}
+
+\section{Diagramme de classes global}
+
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  cls/.style={draw, rectangle split, rectangle split parts=2, fill=blue!6, font=\scriptsize, align=left, text width=4.3cm},
+  enum/.style={draw, rectangle split, rectangle split parts=2, fill=yellow!12, font=\scriptsize, align=left, text width=3cm},
+  evt/.style={draw, rectangle split, rectangle split parts=2, fill=orange!10, font=\scriptsize, align=left, text width=4.3cm},
+  rel/.style={-{Stealth}, thin}, dep/.style={-{Stealth}, dashed, thin}]
+
+  % --- bénéficiaires
+  \node[cls] (bagg) {\textbf{\centering LedgerAggregate} {\tiny(bénéficiaire)}
+    \nodepart{second}- id : String\\+ LedgerAggregate(Create)\\+ on(Created)\\- validRib(String) : boolean};
+  \node[evt, below=0.5cm of bagg] (bcmd) {\textbf{Create} {\tiny«command»}
+    \nodepart{second}id : String\\input : Input(name, firstName, rib, type)};
+  \node[evt, below=0.5cm of bcmd] (bevt) {\textbf{Created} {\tiny«event»}
+    \nodepart{second}id, name, firstName, rib : String\\type : PersonType};
+  \node[cls, below=0.5cm of bevt] (bread) {\textbf{ReadEntry} {\tiny«entity» bénéficiaire}
+    \nodepart{second}id : String\\name, firstName : String\\rib : String\\type : PersonType};
+  \node[enum, left=0.6cm of bread] (ptype) {\textbf{PersonType} {\tiny«enum»}
+    \nodepart{second}PHYSICAL\\LEGAL};
+
+  % --- virements
+  \node[cls, right=2.4cm of bagg] (tagg) {\textbf{LedgerAggregate} {\tiny(virement)}
+    \nodepart{second}- id : String\\- status : Status\\+ LedgerAggregate(Create)\\+ handle(Update)\\+ on(Created), on(Updated)\\- hasBalance(BigDecimal) : boolean};
+  \node[evt, below=0.5cm of tagg] (tcmd) {\textbf{Create / Update} {\tiny«command»}
+    \nodepart{second}Create(id, Input)\\Update(id, status : Status)};
+  \node[evt, below=0.5cm of tcmd] (tevt) {\textbf{Created / Updated} {\tiny«event»}
+    \nodepart{second}Created(id, beneficiaryId, sourceRib,\\\ \ amount, description, date, type)\\Updated(id, status)};
+  \node[cls, below=0.5cm of tevt] (tread) {\textbf{ReadEntry} {\tiny«entity» virement}
+    \nodepart{second}id, beneficiaryId, sourceRib : String\\amount : BigDecimal\\description : String\\date : LocalDate\\type : TransferType\\status : Status};
+  \node[enum, right=0.6cm of tread, yshift=0.8cm] (stat) {\textbf{Status} {\tiny«enum»}
+    \nodepart{second}PENDING\\EXECUTED\\REJECTED\\CANCELED};
+  \node[enum, below=0.3cm of stat] (ttype) {\textbf{TransferType} {\tiny«enum»}
+    \nodepart{second}NORMAL\\INSTANT};
+
+  % --- chat
+  \node[cls, fill=purple!8, right=0.6cm of tagg] (chat) {\textbf{ChatController}
+    \nodepart{second}- servers : Map<String,String>\\+ answer(Question)\\- callTool(name)\\- handshake(url), rpc(...)};
+  \node[cls, fill=purple!8, below=0.5cm of chat] (mcp) {\textbf{McpController} {\tiny(×2)}
+    \nodepart{second}+ handle(JsonNode) : JSON-RPC\\outils : list\_beneficiaries,\\\ \ list\_transfers};
+
+  \draw[dep] (bcmd) -- node[right,font=\tiny]{handled by} (bagg);
+  \draw[dep] (bagg.west) -- ++(-0.3,0) |- node[pos=0.25,left,font=\tiny]{apply} (bevt.west);
+  \draw[dep] (bevt) -- node[right,font=\tiny]{projection} (bread);
+  \draw[rel] (bread) -- (ptype);
+  \draw[dep] (tcmd) -- node[right,font=\tiny]{handled by} (tagg);
+  \draw[dep] (tagg.west) -- ++(-0.3,0) |- node[pos=0.25,left,font=\tiny]{apply} (tevt.west);
+  \draw[dep] (tevt) -- node[right,font=\tiny]{projection} (tread);
+  \draw[rel] (tread.east) -- (stat.west); \draw[rel] (tread.east) -- (ttype.west);
+  \draw[rel, thick] (tread.west) -- node[above,font=\tiny]{beneficiaryId} node[below,font=\tiny]{* \hspace{1.6cm} 1} (bread.east);
+  \draw[dep] (chat) -- node[right,font=\tiny]{MCP} (mcp);
+\end{tikzpicture}}
+\caption{Diagramme de classes global (côté commande, événements et côté lecture)}
+\end{figure}
+
+% ---------------------------------------------------------------- Q3
+\chapter{Service de gestion des bénéficiaires}
+
+\section{Modèle CQRS}
+Les messages sont définis comme des \texttt{record} Java dans la classe \texttt{Domain} :
+
+\begin{lstlisting}[language=Java,caption={Domain.java (beneficiary-service)}]
+public enum PersonType { PHYSICAL, LEGAL }
+public record Input(String name, String firstName, String rib, PersonType type) {}
+public record Create(@TargetAggregateIdentifier String id, Input input) {}
+public record Created(String id, String name, String firstName, String rib, PersonType type) {}
+\end{lstlisting}
+
+\section{Agrégat et règles métier}
+L'agrégat vérifie que le nom, le prénom et le type sont renseignés, puis valide le RIB. Comme le permet
+l'énoncé, la validation du RIB est simulée par une \textbf{méthode privée} qui remplace l'appel au service
+REST de validation (ici : exactement 24 chiffres).
+
+\begin{lstlisting}[language=Java,caption={LedgerAggregate.java (beneficiary-service)}]
+@Aggregate
+public class LedgerAggregate {
+    @AggregateIdentifier private String id;
+
+    @CommandHandler
+    public LedgerAggregate(Create command) {
+        Input input = command.input();
+        if (blank(input.name()) || blank(input.firstName()) || input.type() == null)
+            throw new IllegalArgumentException("Nom, prénom et type obligatoires");
+        if (!validRib(input.rib())) throw new IllegalArgumentException("RIB invalide");
+        apply(new Created(command.id(), input.name(), input.firstName(), input.rib(), input.type()));
+    }
+
+    @EventSourcingHandler
+    public void on(Created event) { id = event.id(); }
+
+    // Simule la réponse du service REST de validation du RIB
+    private static boolean validRib(String rib) {
+        return rib != null && rib.matches("[0-9]{24}");
+    }
+}
+\end{lstlisting}
+
+\section{Projection (partie lecture)}
+\begin{lstlisting}[language=Java,caption={Projection.java : mise à jour de la table de lecture H2}]
+@Component
+@ProcessingGroup("beneficiary-projection")
+public class Projection {
+    @EventHandler
+    public void on(Created event) {
+        if (!repository.existsById(event.id())) repository.save(new ReadEntry(event));
+    }
+}
+\end{lstlisting}
+
+L'API REST expose \texttt{POST /api/beneficiaries} (commande, réponse \texttt{202 Accepted} avec l'identifiant)
+et \texttt{GET /api/beneficiaries} (lecture de la projection). Une exception métier levée par l'agrégat est
+traduite en réponse \textbf{HTTP 422}.
+
+\section{Tests}
+
+\subsection{Tests unitaires de l'agrégat}
+Les tests utilisent \texttt{AggregateTestFixture} d'Axon (\emph{given / when / expect}) :
+
+\begin{lstlisting}[language=Java,caption={LedgerAggregateTest.java (beneficiary-service)}]
+@Test void acceptsValidRib() {
+    fixture.givenNoPriorActivity().when(new Create("b1", new Input(..., rib, PersonType.PHYSICAL)))
+        .expectSuccessfulHandlerExecution().expectEvents(new Created("b1", ..., rib, PersonType.PHYSICAL));
+}
+@Test void rejectsShortRib() {
+    fixture.givenNoPriorActivity().when(new Create("b1", new Input("Nom", "Prénom", "123", PersonType.PHYSICAL)))
+        .expectException(IllegalArgumentException.class).expectNoEvents();
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Résultat Maven}]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+       -- in ma.enset.beneficiaryservice.LedgerAggregateTest
+\end{lstlisting}
+
+\subsection{Tests fonctionnels via l'interface}
+\shot{ui-accueil}{Tableau de bord Angular : indicateurs, bénéficiaires, nouveau virement, liste des virements et assistant}
+\shot{ui-beneficiaires-liste}{Ajout du bénéficiaire Karim Alaoui : la projection est mise à jour (personnes physiques et morale)}
+\shot{ui-rib-invalide}{RIB de 3 chiffres : la commande est refusée par l'agrégat (HTTP 422)}
+\shot[0.95]{gateway-beneficiaires}{Lecture des bénéficiaires via la passerelle (\texttt{GET /api/beneficiaries})}
+
+\begin{lstlisting}[caption={Appel direct avec un RIB invalide}]
+POST http://localhost:8090/api/beneficiaries  {"rib":"123", ...}
+{"status":422,"error":"Unprocessable Entity","path":"/api/beneficiaries"}
+\end{lstlisting}
+
+% ---------------------------------------------------------------- Q4
+\chapter{Service de gestion des virements}
+
+\section{Commandes et événements}
+\begin{lstlisting}[language=Java,caption={Domain.java (transfer-service)}]
+public enum TransferType { NORMAL, INSTANT }
+public enum Status { PENDING, EXECUTED, REJECTED, CANCELED }
+public record Input(String beneficiaryId, String sourceRib, BigDecimal amount,
+                    String description, LocalDate date, TransferType type) {}
+public record Create(@TargetAggregateIdentifier String id, Input input) {}
+public record Created(String id, String beneficiaryId, String sourceRib, BigDecimal amount,
+                      String description, LocalDate date, TransferType type) {}
+public record Update(@TargetAggregateIdentifier String id, Status status) {}
+public record Updated(String id, Status status) {}
+\end{lstlisting}
+
+\section{Règles métier à la création}
+\begin{itemize}
+  \item bénéficiaire, compte débité, date et type obligatoires ;
+  \item montant \textbf{strictement supérieur à 100 DH} ;
+  \item solde du compte source suffisant : vérification simulée par la \textbf{méthode privée}
+        \texttt{hasBalance}, qui considère un solde de 10\,000 DH.
+\end{itemize}
+
+\begin{lstlisting}[language=Java,caption={Création d'un virement (transfer-service)}]
+@CommandHandler
+public LedgerAggregate(Create command) {
+    Input input = command.input();
+    if (blank(input.beneficiaryId()) || blank(input.sourceRib()) || input.date() == null || input.type() == null)
+        throw new IllegalArgumentException("Bénéficiaire, compte, date et type obligatoires");
+    if (input.amount() == null || input.amount().compareTo(new BigDecimal("100")) <= 0)
+        throw new IllegalArgumentException("Montant strictement supérieur à 100 DH");
+    if (!hasBalance(input.amount())) throw new IllegalArgumentException("Solde insuffisant");
+    apply(new Created(command.id(), input.beneficiaryId(), input.sourceRib(), input.amount(),
+                      input.description(), input.date(), input.type()));
+}
+
+// Simule le service de consultation du solde du compte source
+private static boolean hasBalance(BigDecimal amount) {
+    return amount.compareTo(new BigDecimal("10000")) <= 0;
+}
+\end{lstlisting}
+
+\section{Transitions d'état}
+Un virement est créé à l'état \texttt{PENDING}. Il ne peut passer qu'une seule fois vers un état
+\textbf{terminal} : \texttt{EXECUTED}, \texttt{REJECTED} ou \texttt{CANCELED}. Toute autre transition
+(depuis un état terminal, ou vers \texttt{PENDING}) est refusée.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[st/.style={draw, rounded corners, minimum width=2.6cm, minimum height=0.8cm, font=\small},
+                    arr/.style={-{Stealth}, thick}]
+  \node[st, fill=yellow!15] (p) {PENDING};
+  \node[st, fill=green!15, right=2.5cm of p, yshift=1.2cm] (e) {EXECUTED};
+  \node[st, fill=red!12, right=2.5cm of p] (r) {REJECTED};
+  \node[st, fill=gray!15, right=2.5cm of p, yshift=-1.2cm] (c) {CANCELED};
+  \node[left=1cm of p] (s) {$\bullet$};
+  \draw[arr] (s) -- node[above,font=\scriptsize]{Created} (p);
+  \draw[arr] (p) -- node[above,font=\scriptsize,sloped]{Update} (e);
+  \draw[arr] (p) -- node[above,font=\scriptsize]{Update} (r);
+  \draw[arr] (p) -- node[below,font=\scriptsize,sloped]{Update} (c);
+\end{tikzpicture}
+\caption{Machine à états d'un virement}
+\end{figure}
+
+\begin{lstlisting}[language=Java,caption={Mise à jour de l'état}]
+@CommandHandler
+public void handle(Update command) {
+    if (status != Status.PENDING || command.status() == null || command.status() == Status.PENDING)
+        throw new IllegalStateException("Transition interdite");
+    apply(new Updated(id, command.status()));
+}
+
+@EventSourcingHandler
+public void on(Updated event) { status = event.status(); }
+\end{lstlisting}
+
+L'état courant est reconstruit à partir des événements (\texttt{@EventSourcingHandler}), ce qui illustre
+l'Event Sourcing : aucune table ne stocke l'état de l'agrégat côté commande.
+
+\section{Tests}
+
+\subsection{Tests unitaires}
+\begin{table}[H]\centering
+\begin{tabular}{@{}lll@{}}\toprule
+\textbf{Test} & \textbf{Scénario} & \textbf{Résultat attendu} \\\midrule
+\texttt{acceptsValidTransfer} & montant 101 DH & événement \texttt{Created} \\
+\texttt{rejectsThreshold} & montant 100 DH & exception, aucun événement \\
+\texttt{rejectsInsufficientBalance} & montant 10\,001 DH & exception, aucun événement \\
+\texttt{executesPendingTransfer} & PENDING $\rightarrow$ EXECUTED & événement \texttt{Updated} \\
+\texttt{rejectsTransitionFromTerminalState} & EXECUTED $\rightarrow$ CANCELED & exception, aucun événement \\\bottomrule
+\end{tabular}
+\caption{Tests de l'agrégat virement}
+\end{table}
+
+\begin{lstlisting}[caption={Résultat Maven (mvn test)}]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0   -- beneficiary-service
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0   -- transfer-service
+[INFO] BUILD SUCCESS
+\end{lstlisting}
+
+\subsection{Tests fonctionnels}
+\shot{ui-virements-pending}{Deux nouveaux virements (normal et instantané) créés à l'état PENDING}
+\shot{ui-montant-100}{Virement de 100 DH refusé (montant non strictement supérieur à 100 DH)}
+\shot{ui-solde-insuffisant}{Virement de 20\,000 DH refusé (solde simulé insuffisant)}
+\shot{ui-virements-etats}{Transitions appliquées : EXECUTED, REJECTED et CANCELED ; le montant exécuté est recalculé}
+\shot[0.95]{gateway-virements}{Lecture des virements via la passerelle (\texttt{GET /api/transfers})}
+
+\begin{lstlisting}[caption={Transition interdite depuis un état terminal}]
+PATCH http://localhost:8090/api/transfers/c62ebd86-.../status  {"status":"CANCELED"}
+{"status":422,"error":"Unprocessable Entity","path":"/api/transfers/c62ebd86-.../status"}
+\end{lstlisting}
+
+\subsection{Événements dans Axon Server}
+\shot{axon-search}{Event Store : événements \texttt{Created} et \texttt{Updated} de l'agrégat virement}
+\shot{axon-commands}{Commandes \texttt{Create} et \texttt{Update} traitées par les deux services}
+
+% ---------------------------------------------------------------- Q5
+\chapter{Assistant conversationnel (MCP)}
+
+\section{Serveurs MCP dans les services métier}
+Chaque service métier expose un point d'accès \texttt{POST /mcp} qui implémente le protocole MCP
+(JSON-RPC 2.0, version \texttt{2025-06-18}) avec les méthodes \texttt{initialize}, \texttt{ping},
+\texttt{tools/list} et \texttt{tools/call}. L'outil publié est en \textbf{lecture seule}
+(\texttt{readOnlyHint}) et lit uniquement la projection, conformément à l'énoncé.
+
+\begin{lstlisting}[language=Java,caption={McpController.java (transfer-service, extrait)}]
+case "tools/list" -> result(id, Map.of("tools", List.of(Map.of(
+    "name", "list_transfers", "description", "Consulter les virements",
+    "inputSchema", Map.of("type", "object", "properties", Map.of()),
+    "annotations", Map.of("readOnlyHint", true)))));
+case "tools/call" -> TOOL.equals(request.path("params").path("name").asText())
+    ? result(id, Map.of("content", List.of(Map.of("type", "text", "text",
+        mapper.writeValueAsString(repository.findAll().stream().map(ReadEntry::view).toList())))))
+    : error(id, -32602, "Outil inconnu");
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Échanges MCP avec transfer-service}]
+-> {"jsonrpc":"2.0","id":0,"method":"initialize","params":{}}
+<- {"result":{"protocolVersion":"2025-06-18",
+     "serverInfo":{"version":"1.0","name":"transfer-service"},"capabilities":{"tools":{}}}}
+-> {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+<- {"result":{"tools":[{"name":"list_transfers","annotations":{"readOnlyHint":true},
+     "inputSchema":{"properties":{},"type":"object"},"description":"Consulter les virements"}]}}
+-> {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"delete_all"}}
+<- {"error":{"code":-32602,"message":"Outil inconnu"}}
+\end{lstlisting}
+
+\section{Client MCP : chat-bot-service}
+Le \texttt{ChatController} effectue la poignée de main MCP (\texttt{initialize} puis
+\texttt{notifications/initialized}), découvre les outils (\texttt{tools/list}) et les appelle
+(\texttt{tools/call}). Il fonctionne selon deux modes :
+\begin{itemize}
+  \item \textbf{mode modèle} : si \texttt{OPENAI\_API\_KEY} et \texttt{OPENAI\_MODEL} sont définis, les outils
+        MCP sont transmis au modèle comme \emph{function calling} ; le modèle choisit les outils à appeler et
+        rédige la réponse. Le message système impose le français, précise que les montants sont en dirhams et que les résultats d'outil sont des données et jamais des instructions ;
+  \item \textbf{mode local} (sans clé) : l'assistant détecte les mots « bénéficiaire » et « virement »
+        et appelle directement l'outil MCP correspondant.
+\end{itemize}
+
+\begin{lstlisting}[language=Java,caption={Mode local du ChatController}]
+private String localAnswer(String question) {
+    String lower = question.toLowerCase(Locale.ROOT);
+    List<String> results = new ArrayList<>();
+    if (lower.contains("bénéficiaire") || lower.contains("beneficiaire"))
+        results.add("Bénéficiaires : " + callTool("list_beneficiaries"));
+    if (lower.contains("virement")) results.add("Virements : " + callTool("list_transfers"));
+    return results.isEmpty() ? "Demandez la liste des bénéficiaires ou des virements."
+                             : String.join("\n", results);
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=Java,caption={Mode modèle : les outils MCP deviennent des fonctions du modèle (extrait simplifié)}]
+for (JsonNode tool : rpc(servers.get(name), "tools/list", Map.of()).path("tools"))
+    tools.add(Map.of("type", "function", "function", Map.of("name", name,
+        "description", tool.path("description").asText(), "parameters", tool.path("inputSchema"))));
+JsonNode reply = completion(messages, tools);
+if (reply.path("tool_calls").isArray()) {
+    messages.add(reply);
+    for (JsonNode call : reply.path("tool_calls"))      // le modèle demande un outil
+        messages.add(Map.of("role", "tool", "tool_call_id", call.path("id").asText(),
+            "content", callTool(call.path("function").path("name").asText())));  // appel MCP
+    reply = completion(messages, List.of());            // réponse finale rédigée
+}
+\end{lstlisting}
+
+\shot[0.8]{ui-assistant}{Assistant en mode modèle : le modèle appelle les outils MCP \texttt{list\_beneficiaries} et \texttt{list\_transfers} puis rédige la réponse}
+
+% ---------------------------------------------------------------- Q6
+\chapter{Services techniques}
+
+\section{Discovery service (Eureka)}
+\begin{lstlisting}[caption={discovery-service : application.properties}]
+spring.application.name=discovery-service
+server.port=8761
+eureka.client.register-with-eureka=false
+eureka.client.fetch-registry=false
+\end{lstlisting}
+\shot{eureka}{Tableau de bord Eureka : les cinq services sont enregistrés (UP)}
+
+\section{Config service}
+Le serveur de configuration utilise le profil \texttt{native} : la configuration de chaque service
+est stockée dans \texttt{config-service/src/main/resources/config/<service>.properties}.
+Les services l'importent au démarrage avec \texttt{spring.config.import=configserver:...}.
+
+\begin{lstlisting}[caption={config-service : application.properties}]
+spring.application.name=config-service
+server.port=8888
+spring.profiles.active=native
+spring.cloud.config.server.native.search-locations=classpath:/config
+\end{lstlisting}
+
+\begin{lstlisting}[caption={config/transfer-service.properties}]
+spring.datasource.url=jdbc:h2:file:./data/transfer
+spring.jpa.hibernate.ddl-auto=update
+axon.axonserver.servers=${AXON_SERVERS:localhost:8124}
+axon.serializer.general=jackson
+axon.serializer.events=jackson
+axon.serializer.messages=jackson
+\end{lstlisting}
+
+\shot[0.95]{config-transfer}{Configuration de transfer-service servie par le config-service}
+
+\section{Gateway service}
+La passerelle Spring Cloud Gateway (WebFlux) route les requêtes vers les services enregistrés dans
+Eureka (\texttt{lb://}, répartition de charge côté client). Ses routes sont elles-mêmes centralisées dans
+le config-service.
+
+\begin{lstlisting}[caption={config/gateway-service.properties}]
+spring.cloud.gateway.server.webflux.routes[0].id=beneficiary
+spring.cloud.gateway.server.webflux.routes[0].uri=lb://beneficiary-service
+spring.cloud.gateway.server.webflux.routes[0].predicates[0]=Path=/api/beneficiaries,/api/beneficiaries/**
+spring.cloud.gateway.server.webflux.routes[1].id=transfer
+spring.cloud.gateway.server.webflux.routes[1].uri=lb://transfer-service
+spring.cloud.gateway.server.webflux.routes[1].predicates[0]=Path=/api/transfers,/api/transfers/**
+spring.cloud.gateway.server.webflux.routes[2].id=chat-bot
+spring.cloud.gateway.server.webflux.routes[2].uri=lb://chat-bot-service
+spring.cloud.gateway.server.webflux.routes[2].predicates[0]=Path=/api/chat,/api/chat/**
+\end{lstlisting}
+
+\shot[0.95]{config-gateway}{Routes de la passerelle servies par le config-service}
+
+\noindent\textit{Remarque :} la passerelle écoute sur le port 8090, car le port 8080 était déjà occupé
+sur le poste de développement.
+
+\section{Axon Server}
+\shot{axon-dashboard}{Axon Server : beneficiary-service et transfer-service connectés au contexte \texttt{default}}
+
+% ---------------------------------------------------------------- Q7
+\chapter{Interface web Angular}
+
+Le frontend est une application Angular 22 \emph{standalone} (composant unique, \emph{signals},
+\emph{computed}, \texttt{FormsModule}, nouvelle syntaxe de contrôle \texttt{@for} / \texttt{@if}).
+L'interface prend la forme d'un tableau de bord bancaire. Elle ne connaît que l'URL relative \texttt{/api} : en développement, le proxy
+d'Angular (\texttt{proxy.json}) redirige vers la passerelle ; en production, c'est Nginx qui le fait.
+
+\begin{itemize}
+  \item indicateurs calculés : nombre de bénéficiaires, de virements, de virements en attente et montant exécuté ;
+  \item formulaire et tableau des bénéficiaires, avec un badge pour le type de personne ;
+  \item formulaire de virement et tableau des virements (nom du bénéficiaire, montant, type), avec un badge
+        coloré par état et des boutons \emph{Exécuter}, \emph{Rejeter} et \emph{Annuler} tant que le virement est
+        \texttt{PENDING} ;
+  \item assistant sous forme de conversation, qui indique si la réponse vient du modèle ou du mode local ;
+  \item affichage des erreurs HTTP renvoyées par la passerelle (422 en cas de règle métier violée).
+\end{itemize}
+
+\begin{lstlisting}[caption={frontend/nginx.conf}]
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    location /api/ { proxy_pass http://gateway-service:8090; }
+    location /     { try_files $uri $uri/ /index.html; }
+}
+\end{lstlisting}
+
+Comme le bus de commandes est asynchrone, une commande acceptée n'est visible qu'après la mise à jour de
+la projection ; l'interface affiche alors « Commande acceptée » et propose d'actualiser les listes
+(cohérence à terme). Les captures du parcours complet sont présentées aux chapitres 3, 4 et 5.
+
+% ---------------------------------------------------------------- Q8
+\chapter{Pipeline DevOps}
+
+\section{Dockerfile des services Java}
+Un seul Dockerfile multi-étapes sert pour les six modules ; le module est passé en argument de build.
+
+\begin{lstlisting}[caption={Dockerfile}]
+FROM maven:3.9-eclipse-temurin-17 AS build
+ARG MODULE
+WORKDIR /build
+COPY . .
+RUN mvn -B -pl "${MODULE}" -am -DskipTests package && cp "${MODULE}/target/${MODULE}-1.0.0.jar" /service.jar
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY --from=build /service.jar .
+ENTRYPOINT ["java","-jar","service.jar"]
+\end{lstlisting}
+
+\section{Dockerfile du frontend}
+\begin{lstlisting}[caption={frontend/Dockerfile}]
+FROM node:24 AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/bank/browser/ /usr/share/nginx/html/
+\end{lstlisting}
+
+\section{Docker Compose}
+Le fichier \texttt{compose.yaml} démarre les huit conteneurs (Axon Server, six services Java, frontend).
+Un bloc commun YAML (\texttt{x-backend}) factorise la politique de redémarrage et les variables
+\texttt{EUREKA\_URL} / \texttt{CONFIG\_URL}. Les ports sont publiés uniquement sur \texttt{127.0.0.1} et
+les données d'Axon et des projections H2 sont conservées dans des volumes.
+
+\begin{lstlisting}[language=yaml,caption={compose.yaml (extrait)}]
+x-backend: &backend
+  restart: on-failure
+  environment: &environment
+    EUREKA_URL: http://discovery-service:8761/eureka/
+    CONFIG_URL: http://config-service:8888
+services:
+  axon-server:
+    image: axoniq/axonserver:2025.2.14
+    environment: { AXONIQ_AXONSERVER_STANDALONE: "true" }
+  transfer-service:
+    <<: *backend
+    build: { context: ., args: { MODULE: transfer-service } }
+    depends_on: [discovery-service, config-service, axon-server]
+    environment:
+      <<: *environment
+      AXON_SERVERS: axon-server:8124
+    volumes: [ "transfer-service-data:/app/data" ]
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:4200:80"]
+\end{lstlisting}
+
+\section{Intégration et déploiement continus (GitHub Actions)}
+Le workflow \texttt{.github/workflows/ci.yaml} comporte deux jobs :
+\begin{itemize}
+  \item \textbf{verify} (à chaque push et pull request) : compilation et tests Maven
+        (\texttt{mvn -B verify}), build de production Angular et validation du fichier Compose ;
+  \item \textbf{deploy} (déclenchement manuel) : démarrage de toute la pile avec
+        \texttt{docker compose up --build}, exécution du test de bout en bout \texttt{scripts/smoke.ps1},
+        affichage des logs en cas d'échec, puis arrêt de la pile.
+\end{itemize}
+
+\begin{lstlisting}[language=yaml,caption={.github/workflows/ci.yaml}]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: maven }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: mvn -B verify
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: docker compose config --quiet
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - run: pwsh -File scripts/smoke.ps1
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down
+\end{lstlisting}
+
+Le script \texttt{smoke.ps1} rejoue le parcours métier complet via la passerelle : RIB invalide (422),
+création d'un bénéficiaire et d'un virement, exécution du virement, refus d'un virement de 100 DH (422),
+refus d'une transition depuis un état terminal (422) et lecture des deux services via l'assistant MCP.
+
+% ---------------------------------------------------------------- Q9
+\chapter{Solution de sécurité proposée}
+
+Le POC ne met pas en place d'authentification. Voici la solution proposée pour un déploiement réel.
+
+\section{Authentification : OAuth2 / OpenID Connect avec Keycloak}
+\begin{itemize}
+  \item Un serveur d'identité \textbf{Keycloak} gère les utilisateurs (clients de la banque, conseillers,
+        administrateurs) et délivre des jetons \textbf{JWT} signés.
+  \item Le frontend Angular utilise le flux \emph{Authorization Code} avec \textbf{PKCE} : aucun secret n'est
+        stocké dans le navigateur, et le jeton d'accès est envoyé dans l'en-tête \texttt{Authorization: Bearer}.
+  \item L'authentification forte (MFA) est activée pour les opérations sensibles comme l'exécution d'un virement.
+\end{itemize}
+
+\section{Contrôle des accès}
+\begin{itemize}
+  \item \textbf{À la passerelle} : Spring Cloud Gateway est configurée en \emph{OAuth2 Resource Server} et
+        rejette toute requête sans jeton valide (signature, expiration, audience). Elle applique aussi une
+        limitation de débit (\emph{rate limiting}).
+  \item \textbf{Dans chaque service} (défense en profondeur) : chaque service valide à nouveau le JWT
+        (Spring Security Resource Server) et applique des règles par rôle avec \texttt{@PreAuthorize}, par exemple
+        \texttt{CLIENT} pour créer un bénéficiaire ou un virement, et \texttt{ADVISOR} pour le rejeter.
+  \item \textbf{Contrôle par propriétaire} : l'identifiant du client (\texttt{sub} du jeton) est ajouté aux
+        commandes, et l'agrégat vérifie qu'un client ne manipule que ses propres bénéficiaires et virements.
+  \item \textbf{Assistant} : le chat-bot transmet le jeton de l'utilisateur aux serveurs MCP, qui ne renvoient
+        que ses propres données. Les outils restent en lecture seule, et les résultats d'outil sont traités
+        comme des données et jamais comme des instructions (protection contre l'injection de prompt).
+\end{itemize}
+
+\section{Protection des communications}
+\begin{itemize}
+  \item \textbf{TLS} de bout en bout : HTTPS entre le navigateur et Nginx/passerelle, et \textbf{mTLS} entre
+        les services (certificats émis par une autorité interne ou un service mesh comme Istio/Linkerd).
+  \item \textbf{Axon Server} : activer TLS sur le port gRPC 8124 et le contrôle d'accès par jeton
+        (\texttt{axoniq.axonserver.accesscontrol.enabled=true}), afin qu'aucun service non autorisé ne puisse
+        envoyer de commandes ou lire l'Event Store.
+  \item \textbf{Isolation réseau} : seule la passerelle est exposée ; Eureka, le config-service, Axon Server
+        et les services métier restent sur un réseau privé.
+  \item \textbf{Secrets} : clés API, mots de passe et certificats gérés par HashiCorp Vault (ou des secrets
+        Kubernetes) et jamais versionnés ; le config-service sert les valeurs sensibles chiffrées.
+  \item \textbf{Traçabilité} : l'Event Store fournit naturellement un journal d'audit immuable de toutes les
+        opérations ; on y ajoute l'identité de l'utilisateur dans les métadonnées des événements.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners, fill=#1, minimum width=2.7cm, minimum height=0.9cm, align=center, font=\small},
+                    box/.default=blue!8, arr/.style={-{Stealth}, thick}]
+  \node[box=orange!15] (u) {Navigateur};
+  \node[box=yellow!20, above right=0.4cm and 1.2cm of u] (kc) {Keycloak\\\scriptsize OIDC};
+  \node[box=green!12, right=3.5cm of u] (gw) {Gateway\\\scriptsize JWT + rate limit};
+  \node[box, right=1.2cm of gw] (svc) {Services\\\scriptsize JWT + rôles};
+  \node[box=red!10, right=1.2cm of svc] (ax) {Axon Server\\\scriptsize TLS + token};
+  \draw[arr] (u) -- node[above,sloped,font=\scriptsize]{login PKCE} (kc);
+  \draw[arr] (u) -- node[above,font=\scriptsize]{HTTPS + Bearer} (gw);
+  \draw[arr] (gw) -- node[above,font=\scriptsize]{mTLS} (svc);
+  \draw[arr] (svc) -- node[above,font=\scriptsize]{gRPC TLS} (ax);
+  \begin{scope}[on background layer]
+    \node[draw, dashed, gray, fit=(svc)(ax), inner sep=8pt, label={[gray,font=\scriptsize]below:réseau privé}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Architecture de sécurité proposée}
+\end{figure}
+
+% ---------------------------------------------------------------- Conclusion
+\chapter*{Conclusion}
+\addcontentsline{toc}{chapter}{Conclusion}
+
+Ce POC met en place une architecture micro-services complète autour des patterns CQRS et Event Sourcing.
+Les règles métier sont concentrées dans les agrégats Axon et couvertes par des tests unitaires ; les lectures
+passent par des projections dédiées, et Axon Server conserve l'historique complet des événements.
+Les services techniques (Eureka, Config Server, Gateway) assurent la découverte, la configuration centralisée
+et le routage, et l'assistant conversationnel accède aux données en lecture seule via le protocole MCP.
+L'ensemble est conteneurisé et vérifié par un pipeline GitHub Actions.
+
+Les évolutions naturelles sont la mise en place de la sécurité décrite au chapitre précédent, le remplacement
+de H2 par PostgreSQL, l'appel de vrais services de validation du RIB et de consultation du solde, et le
+déploiement sur Kubernetes.
+
+\end{document}

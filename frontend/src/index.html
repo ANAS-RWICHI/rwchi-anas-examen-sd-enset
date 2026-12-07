@@ -1,3 +1,46 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Virements bancaires</title>
-<style>body{font:16px system-ui;background:#f3f6fa;color:#14233b;margin:0}main{max-width:960px;margin:auto;padding:24px}section{background:white;padding:20px;margin-bottom:16px;border:1px solid #cfdae7;border-radius:10px}form{display:flex;gap:10px;flex-wrap:wrap}label{display:grid;gap:4px}input,select,button{font:inherit;padding:6px}button{background:#174988;color:white;border:0;border-radius:4px;cursor:pointer}li{margin:8px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><bank-app></bank-app></body></html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ENSET Bank · Virements</title>
+<style>
+:root{--navy:#0f2a47;--blue:#1d5fbf;--bg:#eef2f7;--line:#dde4ee;--text:#16243a;--muted:#64748b;--green:#16a34a;--red:#dc2626;--amber:#d97706}
+*{box-sizing:border-box}
+body{font:15px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0}
+.topbar{background:linear-gradient(90deg,var(--navy),#1b4778);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 32px;box-shadow:0 2px 8px rgba(15,42,71,.25)}
+.brand{display:flex;align-items:center;gap:12px}.brand small{display:block;opacity:.75;font-size:12px}.brand strong{font-size:18px}
+.logo{width:38px;height:38px;border-radius:10px;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:20px}
+main{max-width:1180px;margin:auto;padding:24px 32px 40px}
+.notice{margin:0 0 16px;padding:10px 14px;border-radius:8px;background:#e8f1fd;color:var(--blue);border-left:4px solid var(--blue)}
+.notice:empty{display:none}.notice.error{background:#fdecec;color:var(--red);border-color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.stat span{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.04em}.stat strong{display:block;font-size:26px;margin-top:4px}
+.stat.accent{background:var(--blue);border-color:var(--blue);color:#fff}.stat.accent span{color:#dbe8fb}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:20px;box-shadow:0 1px 2px rgba(16,36,58,.04)}
+h2{margin:0 0 14px;font-size:17px;color:var(--navy)}
+.form{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;align-items:end;margin-bottom:16px}
+.form .wide{grid-column:span 2}
+label{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
+input,select{font:inherit;color:var(--text);padding:8px 10px;border:1px solid #c9d4e2;border-radius:8px;background:#fbfcfe;width:100%}
+input:focus,select:focus{outline:2px solid #bcd3f5;border-color:var(--blue)}
+button{font:inherit;font-weight:600;background:var(--blue);color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+.ghost{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35)}
+.small{padding:4px 10px;font-size:12px;margin-right:4px}.ok{background:var(--green)}.ko{background:var(--red)}.neutral{background:#64748b}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:2px solid var(--line);padding:8px}
+td{padding:9px 8px;border-bottom:1px solid var(--line)}tbody tr:hover{background:#f7f9fc}
+.num{text-align:right;font-variant-numeric:tabular-nums}.mono{font-family:Consolas,monospace;font-size:13px}.actions{white-space:nowrap}
+.empty{color:var(--muted);text-align:center;font-style:italic}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.PENDING{background:#fef3c7;color:var(--amber)}.badge.EXECUTED{background:#dcfce7;color:var(--green)}
+.badge.REJECTED{background:#fee2e2;color:var(--red)}.badge.CANCELED{background:#e2e8f0;color:#475569}
+.badge.PHYSICAL{background:#e0ecfd;color:var(--blue)}.badge.LEGAL{background:#ede9fe;color:#6d28d9}
+.thread{display:flex;flex-direction:column;gap:10px;padding:12px;background:#f6f8fb;border-radius:10px;margin-bottom:12px}
+.msg{max-width:80%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg small{display:block;font-size:11px;font-weight:700;color:var(--blue);margin-bottom:4px}
+.ask{display:flex;gap:10px;align-items:end}.ask label{flex:1}
+@media (max-width:900px){.stats{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}}
+</style></head><body><bank-app></bank-app></body></html>

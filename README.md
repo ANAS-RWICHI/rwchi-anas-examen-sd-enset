@@ -8,7 +8,7 @@ Application micro-services (Spring Boot 3.5, Spring Cloud 2025.0, Axon Framework
 |---|---|---|
 | `discovery-service` | 8761 | Annuaire Eureka |
 | `config-service` | 8888 | Spring Cloud Config (configuration centralisée dans `config/`) |
-| `gateway-service` | 8080 | Spring Cloud Gateway : routes `/api/beneficiaries`, `/api/transfers`, `/api/chat` |
+| `gateway-service` | 8090 | Spring Cloud Gateway : routes `/api/beneficiaries`, `/api/transfers`, `/api/chat` |
 | `beneficiary-service` | 8081 | Bénéficiaires (CQRS / Axon, projection H2) + serveur MCP `list_beneficiaries` |
 | `transfer-service` | 8082 | Virements (CQRS / Axon, projection H2) + serveur MCP `list_transfers` |
 | `chat-bot-service` | – | Assistant : client MCP, mode local ou modèle OpenAI |
@@ -29,7 +29,7 @@ Angular ──► Gateway ──► beneficiary-service ─┐
 - **Statut** : un virement naît `PENDING` et ne peut passer qu'une fois vers `EXECUTED`, `REJECTED` ou `CANCELED`.
 - Toute violation renvoie **HTTP 422**.
 
-## API (via la Gateway `http://localhost:8080`)
+## API (via la Gateway `http://localhost:8090`)
 
 | Méthode | Chemin | Description |
 |---|---|---|
@@ -49,7 +49,7 @@ docker compose up --build
 ```
 
 - Interface : http://localhost:4200
-- Gateway : http://localhost:8080
+- Gateway : http://localhost:8090
 - Eureka : http://localhost:8761
 - Axon Server : http://localhost:8024
 
